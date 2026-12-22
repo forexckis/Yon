@@ -3418,3 +3418,6 @@ leather AAAEAAAAQP8BAACA6wIAgOqCqwLQvwD+B+AAAAAL4AEAQAvAAwDAA0ALAOABAAsA4AAACwDg
 egg-crack AAAAAAAAQP8BAADg7wsAALgdLgAALS14AAAPuPAAQAe00AGAA33AAsACHoAD0AEuQAfQAShAB+ABAEAL0AEAQAfQAQBAB8ADAMADQAsA4AEALgC4AAD4qi8AAJD/BgAAAAAAAA
 ]=]
 for name,mask in masks:gmatch("([%w%-]+) ([%w%+/]+)") do catalog[name]=mask end
+
+return Trident.new({Name="Trident", Accent=Color3.fromRGB(24,224,199), Key=Enum.KeyCode.LeftAlt})
+
