@@ -407,7 +407,7 @@ function Trident.new(options)
             local size = gui.AbsoluteSize
             targetX = math.clamp(moving.pos.X.Offset+delta.X,0,math.max(0,size.X-root.Size.X.Offset))
             targetY = math.clamp(moving.pos.Y.Offset+delta.Y,0,math.max(0,size.Y-root.Size.Y.Offset))
-        elseif matches(slide) then slide.update(e.Position.X) end
+        elseif matches(slide) then slide.update(e.Position.X,e.Position.Y) end
     end)
     connect(Input.InputEnded,function(e)
         if moving and e==moving.event then moving=nil end
@@ -745,6 +745,103 @@ function Trident.new(options)
                     animate(value,{TextColor3=isOpen and accent or white})
                 end)
                 b.Activated:Connect(function() open(not isOpen) end)
+                return ctrl
+            end
+            function card:ColorPicker(id,text,default,callback)
+                local r=row(44)
+                r.ClipsDescendants=true
+                r:GetPropertyChangedSignal("Size"):Connect(function() layout(tab) end)
+                local b=button(r,text,px(0,0),u(1,0,0,44))
+                label(b,text,px(20,0),u(1,-143,1,0))
+                local code=label(b,"",u(1,-125,0,0),px(72,44),12,muted,bold,true)
+                local swatch=box(b,"Swatch",u(1,-47,0,11),px(32,22),white,6)
+                make("UIStroke",swatch,{Color=white,Transparency=.62})
+                local panel=box(r,"Picker",px(14,44),u(1,-28,0,214),rgb(12,17,21),8)
+                local pure=rgb(255,255,255)
+                local sv=box(panel,"Saturation",px(12,12),u(1,-24,0,112),pure,5)
+                local light=box(sv,"Light",px(0,0),u(1,0,1,0),pure,5)
+                make("UIGradient",light,{Transparency=NumberSequence.new(0,1)})
+                local dark=box(sv,"Dark",px(0,0),u(1,0,1,0),rgb(0,0,0),5)
+                make("UIGradient",dark,{Transparency=NumberSequence.new(1,0),Rotation=90})
+                local ring=box(sv,"Cursor",px(0,0),px(12,12),nil,7)
+                ring.AnchorPoint=Vector2.new(.5,.5)
+                make("UIStroke",ring,{Color=pure,Thickness=2})
+                local hue=box(panel,"Hue",px(12,140),u(1,-24,0,12),pure,6)
+                local keys={}
+                for i=0,6 do keys[i+1]=ColorSequenceKeypoint.new(i/6,Color3.fromHSV(i/6,1,1)) end
+                make("UIGradient",hue,{Color=ColorSequence.new(keys)})
+                local pin=box(hue,"Marker",px(0,0),px(6,19),pure,3)
+                pin.AnchorPoint=Vector2.new(.5,.5)
+                make("UIStroke",pin,{Color=surface,Transparency=.45})
+                local input=box(panel,"Hex",px(12,168),u(1,-103,0,34),field,6,"TextBox")
+                input.TextColor3=white
+                input.Font=bold
+                input.TextSize=13
+                input.ClearTextOnFocus=false
+                local reset=button(panel,"Reset",u(1,-83,0,168),px(71,34),field)
+                label(reset,"Reset",px(0,0),u(1,0,1,0),12,white,bold,true)
+                feedback(reset,field)
+                local function normalize(v)
+                    if typeof(v)=="Color3" then v=v:ToHex() end
+                    assert(type(v)=="string","Expected Color3 or hex")
+                    v=v:match("^%s*#?(%x%x%x%x%x%x)%s*$")
+                    assert(v,"Expected six hex digits")
+                    return "#"..v:upper()
+                end
+                local initial=normalize(default or accent)
+                local h,s,v=0,0,1
+                local dragging=false
+                local ctrl=bind(id,initial,function(hex)
+                    fire(callback,Color3.fromHex(hex),hex)
+                end,normalize,function(hex)
+                    local color=Color3.fromHex(hex)
+                    if not dragging then
+                        local hh,ss,vv=color:ToHSV()
+                        if ss>0 then h=hh end
+                        s,v=ss,vv
+                    end
+                    swatch.BackgroundColor3=color
+                    sv.BackgroundColor3=Color3.fromHSV(h,1,1)
+                    ring.Position=u(s,0,1-v,0)
+                    pin.Position=u(h,0,.5,0)
+                    input.Text,code.Text=hex,hex
+                end)
+                function ctrl:GetColor() return Color3.fromHex(self:Get()) end
+                input.FocusLost:Connect(function()
+                    local ok,hex=pcall(normalize,input.Text)
+                    if ok then ctrl:Set(hex) else input.Text=ctrl:Get() end
+                end)
+                reset.Activated:Connect(function() ctrl:Set(initial) end)
+                local opened=false
+                local function open(state)
+                    if state and expanded then expanded(false) end
+                    expanded=state and open or nil
+                    opened=state
+                    animate(r,{Size=u(1,0,0,state and 268 or 44)},.22)
+                end
+                b.Activated:Connect(function() open(not opened) end)
+                local function track(area,isHue)
+                    local pad=isHue and 10 or 0
+                    local hit=button(area,"DragColor",px(0,-pad),u(1,0,1,2*pad))
+                    hit.InputBegan:Connect(function(e)
+                        if not opened or not pointer(e) or slide or moving then return end
+                        local function update(x,y)
+                            local pos,size=area.AbsolutePosition,area.AbsoluteSize
+                            local fraction=math.clamp((x-pos.X)/math.max(1,size.X),0,1)
+                            if isHue then h=fraction else
+                                s=fraction
+                                v=1-math.clamp((y-pos.Y)/math.max(1,size.Y),0,1)
+                            end
+                            dragging=true
+                            ctrl:Set(Color3.fromHSV(h,s,v))
+                            dragging=false
+                        end
+                        slide={event=e,update=update}
+                        update(e.Position.X,e.Position.Y)
+                    end)
+                end
+                track(sv,false)
+                track(hue,true)
                 return ctrl
             end
             function card:Slider(id,text,low,high,step,default,callback)
